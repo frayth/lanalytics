@@ -146,7 +146,8 @@ function creatediv(year, years) {
             `;
             const today = new Date();
             const endMonth = Number(year) === today.getFullYear() ? today.getMonth() + 1 : 12;
-            if (isAnalysis) renderExpenseBreakdown(resultDiv, response.body, String(priorYear), 'cette année', year, String(endMonth).padStart(2, '0'));
+            if (isAnalysis) renderExpenseBreakdown(resultDiv, response.body, String(priorYear), 'cette année', year, String(endMonth).padStart(2, '0'), String(year));
+            else renderCategoryTotals(resultDiv, response.body.expenses);
             dayDiv.innerHTML = '';
         });
     }
@@ -180,9 +181,11 @@ function creatediv(year, years) {
 
                 if (isAnalysis) {
                     dayDiv.replaceChildren();
-                    renderExpenseBreakdown(resultDiv, response.body, months[(i + 11) % 12].toLowerCase(), 'ce mois-ci', year, currentMonth);
+                    renderExpenseBreakdown(resultDiv, response.body, months[(i + 11) % 12].toLowerCase(), 'ce mois-ci', year, currentMonth, `${monthName} ${year}`);
                     return;
                 }
+
+                renderCategoryTotals(resultDiv, response.body.expenses);
 
                 // Génération de la grille des jours
                 dayDiv.innerHTML = '';
@@ -207,6 +210,7 @@ function creatediv(year, years) {
                                 <p class="revenu"><span>Revenus Journaliers :</span> <span class="montant">${dRev.toFixed(2)} €</span></p>
                                 <p class="balance"><span>Balance :</span> <span class="montant">${(dRev - dDep).toFixed(2)} €</span></p>
                             `;
+                            renderCategoryTotals(resultDiv, infoDay.filter(row => row.type === 'depense'));
                             showAdd(infoDay, resultDiv, year, currentMonth, currentDay);
                         });
                     });
@@ -243,7 +247,28 @@ function groupExpenses(current, previous, key) {
     return [...groups.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'fr'));
 }
 
-function expenseDetails(parent, group) {
+function renderCategoryTotals(parent, expenses) {
+    if (!expenses.length) return;
+
+    const section = document.createElement('section');
+    section.className = 'category-totals';
+    const title = document.createElement('h3');
+    title.textContent = 'Dépenses par catégorie';
+    const list = document.createElement('dl');
+    for (const { label, total } of groupExpenses(expenses, [], 'categorie')) {
+        const row = document.createElement('div');
+        const name = document.createElement('dt');
+        name.textContent = label;
+        const amount = document.createElement('dd');
+        amount.textContent = euro.format(total / 100);
+        row.append(name, amount);
+        list.append(row);
+    }
+    section.append(title, list);
+    parent.append(section);
+}
+
+function expenseDetails(parent, group, openPayments) {
     const details = document.createElement('details');
     const summary = document.createElement('summary');
     const label = document.createElement('strong');
@@ -253,7 +278,19 @@ function expenseDetails(parent, group) {
     const delta = document.createElement('small');
     delta.textContent = changeEuro.format((group.total - group.priorTotal) / 100);
     amounts.append(euro.format(group.total / 100), delta);
-    summary.append(label, amounts);
+    if (openPayments) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'expense-category-button';
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.append(label, amounts);
+        button.addEventListener('click', openPayments);
+        summary.className = 'expense-category-trend';
+        summary.textContent = 'Évolution et sous-catégories';
+        parent.append(button);
+    } else {
+        summary.append(label, amounts);
+    }
     details.append(summary);
     parent.append(details);
     return details;
@@ -305,7 +342,91 @@ function attachExpenseTrend(details, year, month, filters) {
     });
 }
 
-function renderExpenseBreakdown(parent, { expenses, previousExpenses }, previousPeriod, periodLabel, year, endMonth) {
+function openCategoryPayments(category, period) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'expense-payments';
+    dialog.setAttribute('aria-labelledby', 'expense-payments-title');
+    dialog.innerHTML = `
+        <header>
+            <div>
+                <h2 id="expense-payments-title"></h2>
+                <p></p>
+            </div>
+            <form method="dialog"><button autofocus>Fermer</button></form>
+        </header>
+        <div class="expense-payments-controls">
+            <label class="expense-payments-search">
+                Rechercher une dépense
+                <input type="search" placeholder="Sous-catégorie ou description">
+            </label>
+            <button type="button" class="expense-payments-sort" aria-label="Trier par prix croissant">€</button>
+        </div>
+        <div class="expense-payments-content"></div>
+    `;
+    dialog.querySelector('h2').textContent = category.label;
+    dialog.querySelector('p').textContent = `${period} · ${euro.format(category.total / 100)} au total`;
+    const content = dialog.querySelector('.expense-payments-content');
+    const search = dialog.querySelector('input');
+    const sortButton = dialog.querySelector('.expense-payments-sort');
+    if (!category.current.length) {
+        dialog.querySelector('.expense-payments-controls').hidden = true;
+        content.textContent = 'Aucune dépense pour cette période.';
+    } else {
+        const list = document.createElement('ul');
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.hidden = true;
+        const normalize = value => String(value ?? '').normalize('NFD')
+            .replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
+        const rows = category.current.map(payment => {
+            const item = document.createElement('li');
+            const date = document.createElement('time');
+            date.dateTime = payment.date;
+            date.textContent = payment.date.split('-').reverse().join('/');
+            const name = document.createElement('strong');
+            name.textContent = payment.name || 'Sans sous-catégorie';
+            const amount = document.createElement('strong');
+            amount.textContent = euro.format(payment.montant);
+            const details = document.createElement('div');
+            details.append(name, date);
+            if (payment.description) {
+                const description = document.createElement('span');
+                description.textContent = payment.description;
+                details.append(description);
+            }
+            item.append(details, amount);
+            return { item, amount: payment.montant, fields: [name.textContent, payment.description].map(normalize) };
+        });
+        let priceOrder = 0;
+        content.append(list, status);
+        function updateList() {
+            const query = normalize(search.value).trim();
+            const matches = rows.filter(row => row.fields.some(field => field.includes(query)));
+            if (priceOrder) matches.sort((a, b) => priceOrder * (a.amount - b.amount));
+            list.replaceChildren(...matches.map(row => row.item));
+            status.hidden = matches.length > 0;
+            status.textContent = matches.length ? '' : 'Aucune dépense ne correspond à la recherche.';
+            content.scrollTop = 0;
+        }
+
+        search.addEventListener('input', updateList);
+        sortButton.addEventListener('click', () => {
+            priceOrder = priceOrder === 1 ? -1 : 1;
+            sortButton.textContent = priceOrder === 1 ? '€ ↑' : '€ ↓';
+            sortButton.setAttribute('aria-label', priceOrder === 1
+                ? 'Prix croissant. Trier par prix décroissant'
+                : 'Prix décroissant. Trier par prix croissant');
+            updateList();
+        });
+        updateList();
+    }
+
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+}
+
+function renderExpenseBreakdown(parent, { expenses, previousExpenses }, previousPeriod, periodLabel, year, endMonth, period) {
     const section = document.createElement('section');
     section.className = 'expense-breakdown';
     const title = document.createElement('h3');
@@ -326,7 +447,7 @@ function renderExpenseBreakdown(parent, { expenses, previousExpenses }, previous
         ], true);
     }
     for (const category of groups) {
-        const details = expenseDetails(section, category);
+        const details = expenseDetails(section, category, () => openCategoryPayments(category, period));
         attachExpenseTrend(details, year, endMonth, { category: category.label });
         for (const sub of groupExpenses(category.current, category.previous, 'name')) {
             const payments = expenseDetails(details, sub);
