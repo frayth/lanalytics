@@ -87,8 +87,12 @@ expense-chart { display: block; position: relative; min-width: 0; height: 245px;
 .expense-payments-content li > div { display: grid; gap: .15rem; }
 .expense-payments-content time, .expense-payments-content li span { color: var(--muted); font-size: .88rem; }
 
-.expense-payments-search:not([hidden]) {
-  display: grid; gap: .35rem; padding: .8rem 1rem 0;
+.expense-payments-controls:not([hidden]) {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem;
+  padding: .8rem 1rem 0;
+}
+.expense-payments-search {
+  display: grid; flex: 1 1 13rem; min-width: 0; gap: .35rem;
   color: var(--forest); font-size: .9rem; font-weight: 600;
 }
 .expense-payments-search input { width: 100%; min-width: 0; }

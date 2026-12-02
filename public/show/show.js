@@ -329,18 +329,22 @@ function openCategoryPayments(category, period) {
             </div>
             <form method="dialog"><button autofocus>Fermer</button></form>
         </header>
-        <label class="expense-payments-search">
-            Rechercher une dépense
-            <input type="search" placeholder="Sous-catégorie ou description">
-        </label>
+        <div class="expense-payments-controls">
+            <label class="expense-payments-search">
+                Rechercher une dépense
+                <input type="search" placeholder="Sous-catégorie ou description">
+            </label>
+            <button type="button" class="expense-payments-sort">Trier par prix</button>
+        </div>
         <div class="expense-payments-content"></div>
     `;
     dialog.querySelector('h2').textContent = category.label;
     dialog.querySelector('p').textContent = `${period} · ${euro.format(category.total / 100)} au total`;
     const content = dialog.querySelector('.expense-payments-content');
     const search = dialog.querySelector('input');
+    const sortButton = dialog.querySelector('.expense-payments-sort');
     if (!category.current.length) {
-        search.parentElement.hidden = true;
+        dialog.querySelector('.expense-payments-controls').hidden = true;
         content.textContent = 'Aucune dépense pour cette période.';
     } else {
         const list = document.createElement('ul');
@@ -366,18 +370,27 @@ function openCategoryPayments(category, period) {
                 details.append(description);
             }
             item.append(details, amount);
-            return { item, fields: [name.textContent, payment.description].map(normalize) };
+            return { item, amount: payment.montant, fields: [name.textContent, payment.description].map(normalize) };
         });
-        list.append(...rows.map(row => row.item));
+        let priceOrder = 0;
         content.append(list, status);
-        search.addEventListener('input', () => {
+        function updateList() {
             const query = normalize(search.value).trim();
             const matches = rows.filter(row => row.fields.some(field => field.includes(query)));
+            if (priceOrder) matches.sort((a, b) => priceOrder * (a.amount - b.amount));
             list.replaceChildren(...matches.map(row => row.item));
             status.hidden = matches.length > 0;
             status.textContent = matches.length ? '' : 'Aucune dépense ne correspond à la recherche.';
             content.scrollTop = 0;
+        }
+
+        search.addEventListener('input', updateList);
+        sortButton.addEventListener('click', () => {
+            priceOrder = priceOrder === 1 ? -1 : 1;
+            sortButton.textContent = priceOrder === 1 ? 'Prix croissant ↑' : 'Prix décroissant ↓';
+            updateList();
         });
+        updateList();
     }
 
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
