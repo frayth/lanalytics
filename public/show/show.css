@@ -52,3 +52,37 @@ expense-chart { display: block; position: relative; min-width: 0; height: 245px;
   .yearDiv { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .yearDiv button { grid-column: 1/-1; }
 }
+
+.expense-category-button {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  width: 100%; margin-top: .75rem; text-align: left; color: var(--forest);
+  background: var(--mint); overflow-wrap: anywhere;
+}
+.expense-breakdown .expense-category-trend {
+  grid-template-columns: auto minmax(0, 1fr); min-height: 44px;
+  color: var(--muted); font-size: .88rem;
+}
+.expense-breakdown .expense-category-button + details { border-top: 0; }
+.expense-payments {
+  box-sizing: border-box; width: min(38rem, calc(100% - 1.5rem));
+  max-height: min(80vh, 42rem); padding: 0; color: var(--forest);
+  border: 1px solid var(--line); border-radius: 15px; overflow: hidden;
+}
+.expense-payments[open] { display: flex; flex-direction: column; }
+.expense-payments::backdrop { background: rgb(12 35 31 / .65); }
+.expense-payments header {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem;
+  background: var(--mint); padding: 1rem; overflow-wrap: anywhere;
+}
+.expense-payments header > div { min-width: 0; }
+.expense-payments header h2 { margin: 0; }
+.expense-payments header p { margin: .25rem 0 0; }
+.expense-payments-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; }
+.expense-payments-content ul { list-style: none; padding: 0; margin: 0; }
+.expense-payments-content li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem;
+  padding: .65rem 0; overflow-wrap: anywhere;
+}
+.expense-payments-content li + li { border-top: 1px solid var(--line); }
+.expense-payments-content li > div { display: grid; gap: .15rem; }
+.expense-payments-content time, .expense-payments-content li span { color: var(--muted); font-size: .88rem; }
