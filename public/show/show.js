@@ -147,6 +147,7 @@ function creatediv(year, years) {
             const today = new Date();
             const endMonth = Number(year) === today.getFullYear() ? today.getMonth() + 1 : 12;
             if (isAnalysis) renderExpenseBreakdown(resultDiv, response.body, String(priorYear), 'cette année', year, String(endMonth).padStart(2, '0'), String(year));
+            else renderCategoryTotals(resultDiv, response.body.expenses);
             dayDiv.innerHTML = '';
         });
     }
@@ -184,6 +185,8 @@ function creatediv(year, years) {
                     return;
                 }
 
+                renderCategoryTotals(resultDiv, response.body.expenses);
+
                 // Génération de la grille des jours
                 dayDiv.innerHTML = '';
                 const totalDays = daysInMonth(year, parseInt(currentMonth));
@@ -207,6 +210,7 @@ function creatediv(year, years) {
                                 <p class="revenu"><span>Revenus Journaliers :</span> <span class="montant">${dRev.toFixed(2)} €</span></p>
                                 <p class="balance"><span>Balance :</span> <span class="montant">${(dRev - dDep).toFixed(2)} €</span></p>
                             `;
+                            renderCategoryTotals(resultDiv, infoDay.filter(row => row.type === 'depense'));
                             showAdd(infoDay, resultDiv, year, currentMonth, currentDay);
                         });
                     });
@@ -241,6 +245,27 @@ function groupExpenses(current, previous, key) {
         group.priorTotal += Math.round(row.montant * 100);
     }
     return [...groups.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'fr'));
+}
+
+function renderCategoryTotals(parent, expenses) {
+    if (!expenses.length) return;
+
+    const section = document.createElement('section');
+    section.className = 'category-totals';
+    const title = document.createElement('h3');
+    title.textContent = 'Dépenses par catégorie';
+    const list = document.createElement('dl');
+    for (const { label, total } of groupExpenses(expenses, [], 'categorie')) {
+        const row = document.createElement('div');
+        const name = document.createElement('dt');
+        name.textContent = label;
+        const amount = document.createElement('dd');
+        amount.textContent = euro.format(total / 100);
+        row.append(name, amount);
+        list.append(row);
+    }
+    section.append(title, list);
+    parent.append(section);
 }
 
 function expenseDetails(parent, group, openPayments) {
