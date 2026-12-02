@@ -329,16 +329,27 @@ function openCategoryPayments(category, period) {
             </div>
             <form method="dialog"><button autofocus>Fermer</button></form>
         </header>
+        <label class="expense-payments-search">
+            Rechercher une dépense
+            <input type="search" placeholder="Sous-catégorie ou description">
+        </label>
         <div class="expense-payments-content"></div>
     `;
     dialog.querySelector('h2').textContent = category.label;
     dialog.querySelector('p').textContent = `${period} · ${euro.format(category.total / 100)} au total`;
     const content = dialog.querySelector('.expense-payments-content');
+    const search = dialog.querySelector('input');
     if (!category.current.length) {
+        search.parentElement.hidden = true;
         content.textContent = 'Aucune dépense pour cette période.';
     } else {
         const list = document.createElement('ul');
-        for (const payment of category.current) {
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.hidden = true;
+        const normalize = value => String(value ?? '').normalize('NFD')
+            .replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
+        const rows = category.current.map(payment => {
             const item = document.createElement('li');
             const date = document.createElement('time');
             date.dateTime = payment.date;
@@ -355,9 +366,18 @@ function openCategoryPayments(category, period) {
                 details.append(description);
             }
             item.append(details, amount);
-            list.append(item);
-        }
-        content.append(list);
+            return { item, fields: [name.textContent, payment.description].map(normalize) };
+        });
+        list.append(...rows.map(row => row.item));
+        content.append(list, status);
+        search.addEventListener('input', () => {
+            const query = normalize(search.value).trim();
+            const matches = rows.filter(row => row.fields.some(field => field.includes(query)));
+            list.replaceChildren(...matches.map(row => row.item));
+            status.hidden = matches.length > 0;
+            status.textContent = matches.length ? '' : 'Aucune dépense ne correspond à la recherche.';
+            content.scrollTop = 0;
+        });
     }
 
     dialog.addEventListener('close', () => dialog.remove(), { once: true });

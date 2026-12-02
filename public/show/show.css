@@ -86,3 +86,10 @@ expense-chart { display: block; position: relative; min-width: 0; height: 245px;
 .expense-payments-content li + li { border-top: 1px solid var(--line); }
 .expense-payments-content li > div { display: grid; gap: .15rem; }
 .expense-payments-content time, .expense-payments-content li span { color: var(--muted); font-size: .88rem; }
+
+.expense-payments-search:not([hidden]) {
+  display: grid; gap: .35rem; padding: .8rem 1rem 0;
+  color: var(--forest); font-size: .9rem; font-weight: 600;
+}
+.expense-payments-search input { width: 100%; min-width: 0; }
+.expense-payments-content [role="status"] { color: var(--muted); }
