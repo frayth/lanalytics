@@ -334,7 +334,7 @@ function openCategoryPayments(category, period) {
                 Rechercher une dépense
                 <input type="search" placeholder="Sous-catégorie ou description">
             </label>
-            <button type="button" class="expense-payments-sort">Trier par prix</button>
+            <button type="button" class="expense-payments-sort" aria-label="Trier par prix croissant">€</button>
         </div>
         <div class="expense-payments-content"></div>
     `;
@@ -387,7 +387,10 @@ function openCategoryPayments(category, period) {
         search.addEventListener('input', updateList);
         sortButton.addEventListener('click', () => {
             priceOrder = priceOrder === 1 ? -1 : 1;
-            sortButton.textContent = priceOrder === 1 ? 'Prix croissant ↑' : 'Prix décroissant ↓';
+            sortButton.textContent = priceOrder === 1 ? '€ ↑' : '€ ↓';
+            sortButton.setAttribute('aria-label', priceOrder === 1
+                ? 'Prix croissant. Trier par prix décroissant'
+                : 'Prix décroissant. Trier par prix croissant');
             updateList();
         });
         updateList();
